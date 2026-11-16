@@ -1,0 +1,36 @@
+services:
+  checker:
+    build: .
+    container_name: Checker
+    ports:
+      # Pour n'autoriser que cette machine : "127.0.0.1:8081:8080"
+      # Pour HTTPS : utilisez plutôt docker-compose.https.yaml
+      - "8081:8080"
+    # Le serveur ne tourne pas en root et n'a besoin que de ces droits :
+    # NET_RAW pour le ping ; CHOWN/SETUID/SETGID uniquement pendant le démarrage,
+    # pour préparer le volume puis abandonner les droits root.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - CHOWN
+      - SETUID
+      - SETGID
+    # environment:
+    #   # Mot de passe initial imposé (sinon un mot de passe aléatoire est affiché
+    #   # dans les logs au premier démarrage : docker compose logs checker).
+    #   CHECKER_ADMIN_PASSWORD: "choisissez-un-mot-de-passe-solide"
+    #   # Clé de chiffrement HORS du volume de données (recommandé) : voir README.
+    #   CHECKER_DATA_KEY_FILE: /run/secrets/checker_key
+    # secrets:
+    #   - checker_key
+    volumes:
+      - checker_data:/app/data
+    restart: unless-stopped
+
+# secrets:
+#   checker_key:
+#     file: ./secrets/checker_key
+
+volumes:
+  checker_data:

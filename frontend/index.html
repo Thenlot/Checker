@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checker — Supervision Réseau</title>
+  <link rel="stylesheet" href="style.css?v=6" />
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="loginCard">
+    <img src="logo.png" alt="Logo" class="login-logo" />
+    <h1>Checker</h1>
+    <p>Checker — connexion requise.</p>
+    <div class="field">
+      <label>Utilisateur</label>
+      <input id="loginUser" type="text" autocomplete="username" placeholder="admin" />
+    </div>
+    <div class="field">
+      <label>Mot de passe</label>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" />
+    </div>
+    <button class="btn" onclick="doLogin()">Se connecter</button>
+    <div id="loginError"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div id="topbar">
+    <div class="brand">
+      <img src="logo.png" alt="Logo" class="topbar-logo" />
+      <span>Checker</span>
+    </div>
+    <div class="status-summary">
+      <span>Sites : <b id="sumSites">0</b></span>
+      <span>Équipements : <b id="sumMachines">0</b></span>
+      <span>En ligne : <b id="sumOnline" style="color:var(--ok)">0</b></span>
+      <span>Hors ligne : <b id="sumOffline" style="color:var(--down)">0</b></span>
+      <span id="selectionInfo" class="selectionInfo" style="display:none;">
+        <span id="selectionCount">0</span> sélectionné(s)
+        <button type="button" class="miniBtn" onclick="clearSelectionUI()">Désélectionner</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="sidebarToggleTab" id="sidebarToggleTab" onclick="toggleSidebar()" title="Afficher/masquer le menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </div>
+  <div id="sidebar">
+    <h2>Menu</h2>
+    <button id="btnAddSite" class="toolBtn" onclick="toggleSiteMode()">+ Ajouter un site</button>
+    <button id="btnAddMachine" class="toolBtn" onclick="openMachineModal()">+ Ajouter un équipement</button>
+    <button id="btnAddLink" class="toolBtn" onclick="toggleLinkMode()">+ Ajouter un lien</button>
+    <button id="btnExportMap" class="toolBtn" onclick="exportMap()">⬇ Exporter la carte</button>
+    <button id="btnImportMap" class="toolBtn" onclick="triggerImportMap()">⬆ Importer une carte</button>
+    <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="handleImportFileSelected(event)" />
+    <button id="btnSettings" class="toolBtn" onclick="openSettingsModal()">⚙ Paramètre Alertes e-mail</button>
+    <button id="btnChangePassword" class="toolBtn" onclick="openChangePasswordModal(false)">🔒 Changer mon mot de passe</button>
+    <button id="btnLogout" class="toolBtn logoutBtn" onclick="logout()">🚪 Déconnexion</button>
+    <p class="modalHint" style="margin:0 0 14px;">
+      Astuce : Maj/Ctrl + clic sur plusieurs sites/équipements (ou glisser un rectangle sur une zone vide du plan) pour les sélectionner, puis les faire glisser ensemble.
+    </p>
+    <div id="siteList"></div>
+  </div>
+
+  <div id="board">
+    <svg id="svgLayer"></svg>
+  </div>
+</div>
+
+<div class="overlay" id="machineOverlay">
+  <div class="modal">
+    <h3 id="machineModalTitle">Nouvel équipement</h3>
+    <div class="field"><label>Site</label><select id="mSite"></select></div>
+    <div class="field">
+      <label>Relié visuellement à</label>
+      <select id="mParent"><option value="">Aucun (relié directement au site)</option></select>
+    </div>
+    <div class="field"><label>Nom</label><input id="mName" placeholder="ex: Switch Admin" /></div>
+    
+    <div class="field">
+      <label>Type d'équipement</label>
+      <input type="hidden" id="mType" value="Switch" />
+      <div class="type-grid" id="typeGrid">
+        <div class="type-card selected" data-type="Switch" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="8" rx="1.4"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/></svg>
+          <span>Switch</span>
+        </div>
+        <div class="type-card" data-type="Pare-feu" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V5l-8-3z"/></svg>
+          <span>Pare-feu</span>
+        </div>
+        <div class="type-card" data-type="Routeur" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="7" rx="1.4"/><path d="M7 11V7a2 2 0 0 1 2-2M17 11V7a2 2 0 0 0-2-2M12 5V3"/><path d="M6 15h.01M10 15h.01"/></svg>
+          <span>Routeur</span>
+        </div>
+        <div class="type-card" data-type="Copieur" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+          <span>Copieur</span>
+        </div>
+        <div class="type-card" data-type="Site Internet" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M3 12h18"></path>
+            <path d="M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9"></path>
+            <path d="M12 3c-2.5 2.5-3.8 5.5-3.8 9s1.3 6.5 3.8 9"></path>
+          </svg>
+          <span>Site Internet</span>
+        </div>
+        <div class="type-card" data-type="Onduleur" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="14" height="12" rx="1.4"/><path d="M18 10h2v4h-2"/><path d="M11 9l-2.5 4H11l-1 3.5L13 12h-2.5z" fill="currentColor" stroke="none"/></svg>
+          <span>Onduleur</span>
+        </div>
+        <div class="type-card" data-type="Serveur" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.2"/><rect x="3" y="13" width="18" height="7" rx="1.2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+          <span>Serveur</span>
+        </div>
+        <div class="type-card" data-type="Caméra" onclick="selectMachineType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h9l2.5 2.5H21a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8z"/><circle cx="12" cy="13.5" r="3.3"/><path d="M7 8.5h.01"/></svg>
+          <span>Caméra</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Taille</label>
+      <input type="hidden" id="mSize" value="medium" />
+      <div class="type-grid" id="sizeGrid">
+        <div class="type-card" data-size="small" onclick="selectMachineSize(this)">
+          <span>Petite</span>
+        </div>
+        <div class="type-card selected" data-size="medium" onclick="selectMachineSize(this)">
+          <span>Moyenne</span>
+        </div>
+        <div class="type-card" data-size="large" onclick="selectMachineSize(this)">
+          <span>Grande</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="field"><label>Hôte / IP</label><input id="mHost" placeholder="ex: 192.168.1.10" /></div>
+    <div class="field"><label>Intervalle de ping (s)</label><input id="mInterval" value="10" /></div>
+    <div class="field"><label>Nombre d'erreurs avant passage en rouge</label><input id="mErrorThreshold" value="1" /></div>
+    <div class="checkRow">
+      <input type="checkbox" id="mGateway" />
+      <label for="mGateway">Nœud passerelle</label>
+    </div>
+    <div class="modalActions">
+      <button class="btn secondary" onclick="closeMachineModal()">Annuler</button>
+      <button class="btn" id="machineSubmitBtn" onclick="submitMachine()">Ajouter</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="siteOverlay">
+  <div class="modal">
+    <h3 id="siteModalTitle">Nouveau site</h3>
+    <div class="field"><label>Nom</label><input id="sName" placeholder="ex: Siège social, Agence Lyon..." /></div>
+    <div class="field">
+      <label>Icône</label>
+      <input type="hidden" id="sType" value="generique" />
+      <div class="type-grid" id="siteTypeGrid">
+        <div class="type-card selected" data-type="generique" onclick="selectSiteType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="1"/><path d="M9.5 6h1M13.5 6h1M9.5 10h1M13.5 10h1M9.5 14h1M13.5 14h1"/><path d="M10 22v-4h4v4"/></svg>
+          <span>Général</span>
+        </div>
+        <div class="type-card" data-type="ecole" onclick="selectSiteType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.5 2.5 3 6 3s6-1.5 6-3v-5"/></svg>
+          <span>École</span>
+        </div>
+        <div class="type-card" data-type="mairie" onclick="selectSiteType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/><path d="M12 5V2"/><path d="M12 2h3l-1.5 1.5L15 5h-3"/></svg>
+          <span>Mairie</span>
+        </div>
+        <div class="type-card" data-type="usine" onclick="selectSiteType(this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20V10l5 3V10l5 3V10l5 3V6l5 4v10H2Z"/><path d="M2 20h20"/></svg>
+          <span>Site technique</span>
+        </div>
+      </div>
+    </div>
+    <div class="modalActions">
+      <button class="btn secondary" onclick="closeSiteModal()">Annuler</button>
+      <button class="btn" id="siteSubmitBtn" onclick="submitSite()">Ajouter</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="settingsOverlay">
+  <div class="modal">
+    <h3>Alertes e-mail (relais SMTP)</h3>
+    <p class="modalHint">
+      Un e-mail est envoyé automatiquement dès qu'un équipement est détecté hors ligne
+      (nom, IP/hôte, site et heure de la première erreur de ping), et un second e-mail
+      est envoyé dès que l'équipement redevient joignable (rétablissement).
+    </p>
+    <div class="field"><label>Hôte du relais SMTP</label><input id="stRelayHost" placeholder="ex: smtp.mondomaine.fr ou 192.168.1.5" /></div>
+    <div class="field"><label>Port du relais SMTP</label><input id="stRelayPort" placeholder="ex: 25" value="25" /></div>
+    <div class="field"><label>Adresse d'expédition</label><input id="stFromEmail" placeholder="ex: supervision@monentreprise.fr" /></div>
+    <div class="field">
+      <label>Adresse(s) de destination des alertes</label>
+      <input id="stToEmail" placeholder="ex: admin@monentreprise.fr, technique@monentreprise.fr" />
+      <p class="modalHint" style="margin:6px 0 0;">Plusieurs adresses possibles, séparées par un point-virgule.</p>
+    </div>
+    <div id="settingsMsg" class="settingsMsg"></div>
+    <div class="modalActions">
+      <button class="btn secondary" onclick="closeSettingsModal()">Fermer</button>
+      <button class="btn secondary" id="settingsTestBtn" onclick="testSettings()">Tester l'envoi</button>
+      <button class="btn" onclick="submitSettings()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="logsOverlay">
+  <div class="modal logsModal">
+    <h3 id="logsModalTitle">Journal des erreurs</h3>
+    <p class="modalHint">Historique individuel de chaque erreur de ping, même mineure, ainsi que des rétablissements.</p>
+    <div id="logsList" class="logsList"></div>
+    <div class="modalActions">
+      <button class="btn secondary" onclick="closeLogsModal()">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="changePasswordOverlay">
+  <div class="modal">
+    <h3 id="changePasswordTitle">Changer le mot de passe</h3>
+    <p class="modalHint" id="changePasswordHint">
+      Pour la sécurité du compte, merci de définir un nouveau mot de passe avant de continuer.
+    </p>
+    <div class="field">
+      <label>Mot de passe actuel</label>
+      <input id="cpCurrent" type="password" autocomplete="current-password" />
+    </div>
+    <div class="field">
+      <label>Nouveau mot de passe (8 caractères minimum)</label>
+      <input id="cpNew" type="password" autocomplete="new-password" />
+    </div>
+    <div class="field">
+      <label>Confirmer le nouveau mot de passe</label>
+      <input id="cpConfirm" type="password" autocomplete="new-password" />
+    </div>
+    <div id="changePasswordMsg" class="settingsMsg"></div>
+    <div class="modalActions">
+      <button class="btn secondary" id="cpCancelBtn" onclick="closeChangePasswordModal()">Annuler</button>
+      <button class="btn" onclick="submitChangePassword()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js?v=6"></script>
+</body>
+</html>

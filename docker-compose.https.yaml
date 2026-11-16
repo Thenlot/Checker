@@ -1,0 +1,47 @@
+# Checker derrière Caddy : HTTPS automatique (certificat Let's Encrypt si le nom
+# de domaine est public, ou autorité interne de Caddy sur un réseau local).
+#
+#   CHECKER_DOMAIN=supervision.exemple.fr docker compose -f docker-compose.https.yaml up -d --build
+#
+# Checker n'est PAS publié directement : seul Caddy est joignable (ports 80/443).
+services:
+  checker:
+    build: .
+    container_name: Checker
+    expose:
+      - "8080"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - CHOWN
+      - SETUID
+      - SETGID
+    environment:
+      # Le serveur n'est joignable QUE via Caddy : on lui fait confiance pour
+      # connaître l'adresse réelle des clients (verrouillage anti brute-force par IP).
+      CHECKER_TRUST_PROXY: "1"
+    volumes:
+      - checker_data:/app/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    container_name: Checker-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CHECKER_DOMAIN: ${CHECKER_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - checker
+    restart: unless-stopped
+
+volumes:
+  checker_data:
+  caddy_data:
+  caddy_config:

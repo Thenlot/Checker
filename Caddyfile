@@ -1,0 +1,13 @@
+{$CHECKER_DOMAIN:localhost} {
+	# Réseau local sans nom de domaine public : décommentez pour utiliser
+	# l'autorité de certification interne de Caddy.
+	# tls internal
+
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	reverse_proxy checker:8080 {
+		# Indispensable pour le flux temps réel (Server-Sent Events).
+		flush_interval -1
+	}
+}
