@@ -1,7 +1,5 @@
 {$CHECKER_DOMAIN:localhost} {
-	# Réseau local sans nom de domaine public : décommentez pour utiliser
-	# l'autorité de certification interne de Caddy.
-	# tls internal
+
 
 	encode gzip
 	header Strict-Transport-Security "max-age=31536000"
